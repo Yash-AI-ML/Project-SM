@@ -1,0 +1,25 @@
+{
+  "name": "sundaram-shop-manager",
+  "version": "1.0.0",
+  "description": "Inventory, Purchase & Sales Rate Tracker with PDF Export for Sundaram Shop",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "server": "node server/index.js",
+    "client": "npm run dev --prefix client",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "build:client": "npm run build --prefix client",
+    "start": "node server/index.js",
+    "test": "node server/test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

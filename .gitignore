@@ -1,0 +1,8 @@
+node_modules/
+client/node_modules/
+client/dist/
+.env
+shop_inventory.db
+shop_inventory.db-shm
+shop_inventory.db-wal
+*.log
