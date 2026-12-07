@@ -193,6 +193,25 @@ async function runTests() {
     assert.equal(syncRes.status, 200);
     assert.equal(syncRes.data.results[1].result.deduplicated, true);
 
+    console.log('6. Testing Delete Product & Clear All Products (Owner-only)...');
+    const staffDelSingle = await req('DELETE', `/api/products/${testProdId}`, null, staffToken);
+    assert.equal(staffDelSingle.status, 403);
+    const staffClearAll = await req('DELETE', '/api/products', null, staffToken);
+    assert.equal(staffClearAll.status, 403);
+
+    const ownerDelSingle = await req('DELETE', `/api/products/${testProdId}`, null, ownerToken);
+    assert.equal(ownerDelSingle.status, 200);
+    assert.equal(ownerDelSingle.data.success, true);
+    const lookupDeleted = await req('GET', '/api/products/barcode/8901112223334', null, ownerToken);
+    assert.equal(lookupDeleted.status, 404);
+
+    const clearRes = await req('DELETE', '/api/products', null, ownerToken);
+    assert.equal(clearRes.status, 200);
+    assert.ok(clearRes.data.cleared > 0);
+    const listAfterClear = await req('GET', '/api/products', null, ownerToken);
+    assert.equal(listAfterClear.status, 200);
+    assert.equal(listAfterClear.data.length, 0);
+
     console.log('ALL BACKEND TESTS PASSED!');
   } finally {
     try { fs.unlinkSync(tmpDb); } catch {}

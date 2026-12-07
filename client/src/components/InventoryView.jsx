@@ -9,7 +9,8 @@ import {
   History,
   Download,
   Search,
-  Edit2
+  Edit2,
+  Trash2
 } from 'lucide-react';
 import BarcodeScannerModal from './BarcodeScannerModal';
 import { apiFetch } from '../utils/api';
@@ -56,6 +57,34 @@ export default function InventoryView({ products, shop, user, lang, onRefreshAll
       }
       setEditModal(null);
       setMsg('Product saved.');
+      await onRefreshAll();
+    } catch (err) {
+      setMsg(err.message);
+    }
+  };
+
+  const handleDeleteProduct = async (product) => {
+    if (!window.confirm(`Delete "${product.name}" from inventory? Past bills will be preserved.`)) return;
+    try {
+      await apiFetch(`/api/products/${product.id}`, { method: 'DELETE' });
+      setMsg(`Deleted "${product.name}".`);
+      await onRefreshAll();
+    } catch (err) {
+      setMsg(err.message);
+    }
+  };
+
+  const handleClearAllProducts = async () => {
+    if (
+      !window.confirm(
+        `Remove all ${products.length} products from your inventory? Past sales and purchase bills will be preserved.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/products', { method: 'DELETE' });
+      setMsg(`Cleared ${res.cleared ?? products.length} products from inventory.`);
       await onRefreshAll();
     } catch (err) {
       setMsg(err.message);
@@ -145,6 +174,15 @@ export default function InventoryView({ products, shop, user, lang, onRefreshAll
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {user?.role === 'owner' && products.length > 0 && (
+            <button
+              onClick={handleClearAllProducts}
+              className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-xl text-xs font-semibold text-rose-700"
+            >
+              <Trash2 className="w-4 h-4" />
+              Clear All Products
+            </button>
+          )}
           <button
             onClick={() => setImportModal(true)}
             className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700"
@@ -245,9 +283,27 @@ export default function InventoryView({ products, shop, user, lang, onRefreshAll
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
+                      {user?.role === 'owner' && (
+                        <button
+                          onClick={() => handleDeleteProduct(p)}
+                          className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700"
+                          title="Delete Product"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan="8" className="px-4 py-8 text-center text-sm text-slate-400">
+                      {products.length === 0
+                        ? 'No products in inventory. Click "Add Product" or "Bulk Import" to add your items.'
+                        : `No products match "${search}".`}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

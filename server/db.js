@@ -843,8 +843,34 @@ async function updateProduct(shopId, productId, data) {
 }
 
 async function deleteProduct(shopId, productId) {
-  await execute('UPDATE products SET is_active = FALSE WHERE id = ? AND shop_id = ?', [productId, shopId]);
-  return { success: true };
+  return runTransaction(async () => {
+    const cur = await queryOne(
+      'SELECT id FROM products WHERE id = ? AND shop_id = ? AND is_active = TRUE',
+      [productId, shopId]
+    );
+    if (!cur) throw new Error('Product not found');
+    await execute(
+      'UPDATE products SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND shop_id = ?',
+      [productId, shopId]
+    );
+    await execute('UPDATE product_batches SET quantity = 0 WHERE product_id = ? AND shop_id = ?', [productId, shopId]);
+    return { success: true, id: productId };
+  });
+}
+
+async function clearAllProducts(shopId) {
+  return runTransaction(async () => {
+    const countRow = await queryOne(
+      'SELECT COUNT(*) AS count FROM products WHERE shop_id = ? AND is_active = TRUE',
+      [shopId]
+    );
+    await execute(
+      'UPDATE products SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE shop_id = ? AND is_active = TRUE',
+      [shopId]
+    );
+    await execute('UPDATE product_batches SET quantity = 0 WHERE shop_id = ?', [shopId]);
+    return { success: true, cleared: Number(countRow.count) };
+  });
 }
 
 function addProductBatch(shopId, productId, user, data) {
@@ -928,8 +954,8 @@ function bulkImportProducts(shopId, user, items) {
       if (!row.name) continue;
       const qty = Number(row.current_quantity ?? row.quantity ?? 0);
       const existing = row.barcode
-        ? await queryOne('SELECT * FROM products WHERE shop_id = ? AND barcode = ?', [shopId, String(row.barcode)])
-        : await queryOne('SELECT * FROM products WHERE shop_id = ? AND LOWER(name) = LOWER(?)', [shopId, String(row.name).trim()]);
+        ? await queryOne('SELECT * FROM products WHERE shop_id = ? AND barcode = ? AND is_active = TRUE', [shopId, String(row.barcode)])
+        : await queryOne('SELECT * FROM products WHERE shop_id = ? AND LOWER(name) = LOWER(?) AND is_active = TRUE', [shopId, String(row.name).trim()]);
 
       if (existing) {
         const newQty = Number((Number(existing.current_quantity) + qty).toFixed(3));
@@ -1358,8 +1384,8 @@ function createPurchaseTransaction(shopId, user, payload) {
       gstAmount += lineGst;
 
       const prod = item.product_id
-        ? await queryOne('SELECT * FROM products WHERE id = ? AND shop_id = ?', [Number(item.product_id), shopId])
-        : await queryOne('SELECT * FROM products WHERE shop_id = ? AND LOWER(name) = LOWER(?)', [shopId, String(item.product_name || item.name).trim()]);
+        ? await queryOne('SELECT * FROM products WHERE id = ? AND shop_id = ? AND is_active = TRUE', [Number(item.product_id), shopId])
+        : await queryOne('SELECT * FROM products WHERE shop_id = ? AND LOWER(name) = LOWER(?) AND is_active = TRUE', [shopId, String(item.product_name || item.name).trim()]);
 
       const exp = sqlDateOrNull(item.expiry_date);
       let productId;
@@ -1731,6 +1757,7 @@ module.exports = {
   createProduct,
   updateProduct,
   deleteProduct,
+  clearAllProducts,
   addProductBatch,
   adjustStock,
   bulkImportProducts,

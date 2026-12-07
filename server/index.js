@@ -231,6 +231,16 @@ app.put('/api/products/:id', auth.authenticate, async (req, res) => {
   }
 });
 
+app.delete('/api/products', auth.authenticate, auth.requireRole('owner'), async (req, res) => {
+  try {
+    const out = await dbService.clearAllProducts(req.user.shop_id);
+    cache.invalidateShop(req.user.shop_id);
+    res.json(out);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.delete('/api/products/:id', auth.authenticate, auth.requireRole('owner'), async (req, res) => {
   try {
     const out = await dbService.deleteProduct(req.user.shop_id, Number(req.params.id));
