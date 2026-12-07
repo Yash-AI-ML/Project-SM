@@ -400,6 +400,12 @@ async function initDb() {
   const countRow = await queryOne('SELECT COUNT(*) AS count FROM shops');
   if (Number(countRow.count) === 0) {
     await seedInitialShopAndData();
+  } else {
+    // Update previously seeded default names on existing deployments (e.g. live Neon DB)
+    await execute("UPDATE shops SET owner_name = 'Sundaram Jha' WHERE owner_name = 'Sundaram Sharma'");
+    await execute("UPDATE users SET name = 'Sundaram Jha' WHERE email = 'owner@sundaram.shop' AND name = 'Sundaram Sharma'");
+    await execute("UPDATE users SET name = 'Staff' WHERE email = 'staff@sundaram.shop' AND name = 'Ramesh Kumar (Staff)'");
+    await execute("UPDATE stock_movements SET user_name = 'Sundaram Jha' WHERE user_name = 'Sundaram Sharma'");
   }
 }
 
@@ -426,7 +432,7 @@ async function seedInitialShopAndData() {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [
         legacySettings?.shop_name || 'Sundaram Kirana & General Store',
-        legacySettings?.owner_name || 'Sundaram Sharma',
+        legacySettings?.owner_name || 'Sundaram Jha',
         legacySettings?.phone || '+91 98765 43210',
         legacySettings?.address || '42 Main Market Road, Sector 4, Jaipur',
         legacySettings?.gst_no || '08AABCU9603R1ZM',
@@ -437,13 +443,13 @@ async function seedInitialShopAndData() {
     const ownerId = await insertRow(
       `INSERT INTO users (shop_id, name, email, phone, password_hash, role)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [shopId, 'Sundaram Sharma', 'owner@sundaram.shop', '9876543210', hashPassword('owner123'), 'owner']
+      [shopId, 'Sundaram Jha', 'owner@sundaram.shop', '9876543210', hashPassword('owner123'), 'owner']
     );
 
     await execute(
       `INSERT INTO users (shop_id, name, email, phone, password_hash, role)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [shopId, 'Ramesh Kumar (Staff)', 'staff@sundaram.shop', '9811122233', hashPassword('staff123'), 'staff']
+      [shopId, 'Staff', 'staff@sundaram.shop', '9811122233', hashPassword('staff123'), 'staff']
     );
 
     const supSql = `INSERT INTO suppliers (shop_id, name, phone, gstin, address, pending_balance) VALUES (?, ?, ?, ?, ?, ?)`;
@@ -498,7 +504,7 @@ async function seedInitialShopAndData() {
       await execute(
         `INSERT INTO stock_movements (shop_id, product_id, batch_id, user_id, user_name, movement_type, quantity_delta, balance_after, reason, reference_type, reference_id, notes, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [shopId, pid, bid, ownerId, 'Sundaram Sharma', 'purchase', p.qty, p.qty, 'opening_stock', 'purchase', null, 'Initial opening batch', `${isoDateOffset(-35)} 10:00:00`]
+        [shopId, pid, bid, ownerId, 'Sundaram Jha', 'purchase', p.qty, p.qty, 'opening_stock', 'purchase', null, 'Initial opening batch', `${isoDateOffset(-35)} 10:00:00`]
       );
       prodIds[p.sku] = { id: pid, batchId: bid, ...p };
     }

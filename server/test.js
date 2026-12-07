@@ -82,6 +82,7 @@ async function runTests() {
     assert.ok(ownerLogin.data.accessToken);
     assert.ok(ownerLogin.data.refreshToken);
     assert.equal(ownerLogin.data.user.role, 'owner');
+    assert.equal(ownerLogin.data.user.name, 'Sundaram Jha');
 
     const refreshed = await req('POST', '/api/auth/refresh', {
       refreshToken: ownerLogin.data.refreshToken
@@ -96,6 +97,7 @@ async function runTests() {
     });
     assert.equal(staffLogin.status, 200);
     assert.equal(staffLogin.data.user.role, 'staff');
+    assert.equal(staffLogin.data.user.name, 'Staff');
     const staffToken = staffLogin.data.accessToken;
 
     console.log('2. Testing RBAC (Staff blocked from Owner-only endpoints)...');
